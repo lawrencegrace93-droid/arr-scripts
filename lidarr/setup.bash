@@ -1,20 +1,24 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="1.4.6"
+scriptVersion="1.4.7"
 SMA_PATH="/usr/local/sma"
 
+# Packages are only installed when the setup version changes, but scripts and
+# configs further below are (re)downloaded on every container start so that
+# script updates are picked up automatically
+installPackages="true"
 if [ -f /config/setup_version.txt ]; then
   source /config/setup_version.txt
-  if [ "$scriptVersion" == "$setupversion" ]; then
+  if [ "$scriptVersion" == "${setupversion:-}" ]; then
     if apk --no-cache list | grep installed | grep opus-tools | read; then
-      echo "Setup was previously completed, skipping..."
-      exit
+      echo "Package installation was previously completed, skipping..."
+      installPackages="false"
     fi
   fi
 fi
-echo "setupversion=$scriptVersion" > /config/setup_version.txt
 
 set -euo pipefail
 
+InstallPackages () {
 echo "*** install packages ***" && \
 apk add -U --upgrade --no-cache \
   tidyhtml \
@@ -76,6 +80,16 @@ chgrp users ${SMA_PATH}/config/sma.log && \
 chmod g+w ${SMA_PATH}/config/sma.log && \
 echo "************ install pip dependencies ************" && \
 uv pip install --system --break-system-packages -r ${SMA_PATH}/setup/requirements.txt
+}
+
+if [ "$installPackages" == "true" ]; then
+  if InstallPackages; then
+    # only mark the setup version completed after a successful installation
+    echo "setupversion=$scriptVersion" > /config/setup_version.txt
+  else
+    echo "Package installation failed, it will be retried on next container start..."
+  fi
+fi
 
 mkdir -p /custom-services.d/python /config/extended
 

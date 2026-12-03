@@ -1,18 +1,22 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="1.5.1"
+scriptVersion="1.5.2"
 SMA_PATH="/usr/local/sma"
 
+# Packages are only installed when the setup version changes, but scripts and
+# configs further below are (re)downloaded on every container start so that
+# script updates are picked up automatically
+installPackages="true"
 if [ -f /config/setup_version.txt ]; then
   source /config/setup_version.txt
-  if [ "$scriptVersion" == "$setupversion" ]; then
+  if [ "$scriptVersion" == "${setupversion:-}" ]; then
     if apk --no-cache list | grep installed | grep opus-tools | read; then
-      echo "Setup was previously completed, skipping..."
-      exit
+      echo "Package installation was previously completed, skipping..."
+      installPackages="false"
     fi
   fi
 fi
-echo "setupversion=$scriptVersion" > /config/setup_version.txt
 
+InstallPackages () {
 echo "************ install packages ************"
 apk add -U --update --no-cache \
 	flac \
@@ -68,6 +72,16 @@ wget "$recyclarr_url" -O "/recyclarr/recyclarr.tar.xz"
 tar -xf /recyclarr/recyclarr.tar.xz -C /recyclarr &>/dev/null
 chmod 777 /recyclarr/recyclarr
 apk add --no-cache -X http://dl-cdn.alpinelinux.org/alpine/edge/community dotnet9-runtime
+}
+
+if [ "$installPackages" == "true" ]; then
+  if InstallPackages; then
+    # only mark the setup version completed after a successful installation
+    echo "setupversion=$scriptVersion" > /config/setup_version.txt
+  else
+    echo "Package installation failed, it will be retried on next container start..."
+  fi
+fi
 
 mkdir -p /custom-services.d
 echo "Download QueueCleaner service..."

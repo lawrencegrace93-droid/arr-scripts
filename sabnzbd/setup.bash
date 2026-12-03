@@ -1,16 +1,19 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="3.4"
+scriptVersion="3.5"
 
+# Packages are only installed when the setup version changes, but scripts and
+# configs further below are (re)downloaded on every container start so that
+# script updates are picked up automatically
+installPackages="true"
 if [ -f /config/setup_version.txt ]; then
   source /config/setup_version.txt
-  if [ "$scriptVersion" == "$setupversion" ]; then
+  if [ "$scriptVersion" == "${setupversion:-}" ]; then
     if apk --no-cache list | grep installed | grep opus-tools | read; then
-      echo "Setup was previously completed, skipping..."
-      exit
+      echo "Package installation was previously completed, skipping..."
+      installPackages="false"
     fi
   fi
 fi
-echo "setupversion=$scriptVersion" > /config/setup_version.txt
 
 ######## Package dependencies installation
 InstallRequirements () {
@@ -52,7 +55,14 @@ InstallRequirements () {
 }
 
 echo "Setup Script Version: $scriptVersion"
-InstallRequirements
+if [ "$installPackages" == "true" ]; then
+  if InstallRequirements; then
+    # only mark the setup version completed after a successful installation
+    echo "setupversion=$scriptVersion" > /config/setup_version.txt
+  else
+    echo "Package installation failed, it will be retried on next container start..."
+  fi
+fi
 
 mkdir -p /config/scripts
 chmod 777 /config/scripts
