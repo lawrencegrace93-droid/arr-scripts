@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="1.4.8"
+scriptVersion="1.4.9"
 SMA_PATH="/usr/local/sma"
 
 # Packages are only installed when the setup version changes, but scripts and
@@ -18,8 +18,26 @@ fi
 
 set -euo pipefail
 
+PipInstall () {
+  # uv is not packaged on older alpine releases, fall back to pip when missing
+  if command -v uv &>/dev/null; then
+    uv pip install --system --no-cache-dir --break-system-packages "$@"
+  else
+    pip install --no-cache-dir --break-system-packages "$@"
+  fi
+}
+
+PipReinstall () {
+  if command -v uv &>/dev/null; then
+    uv pip install --system --no-cache-dir --break-system-packages --reinstall "$@"
+  else
+    pip install --no-cache-dir --break-system-packages --force-reinstall "$@"
+  fi
+}
+
 InstallPackages () {
-echo "*** install packages ***" && \
+installFailed="false"
+echo "*** install packages ***"
 apk add -U --upgrade --no-cache \
   tidyhtml \
   musl-locales \
@@ -34,16 +52,22 @@ apk add -U --upgrade --no-cache \
   opustags \
   python3-dev \
   libc-dev \
-  uv \
+  py3-pip \
   parallel \
-  npm && \
+  npm || installFailed="true"
+# installed separately because it is not packaged on older alpine releases, python packages install via pip instead
+apk add -U --no-cache uv || echo "*** uv is not available on this image, python packages will be installed with pip ***"
 # remove apk xq (XML pretty-printer), it conflicts with the xq entry point provided by the python yq package (issue #413)
-( apk del xq &>/dev/null || true ) && \
-echo "*** install freyr client ***" && \
-apk add --no-cache -X http://dl-cdn.alpinelinux.org/alpine/edge/testing atomicparsley && \
-npm install -g miraclx/freyr-js &&\
-echo "*** install python packages ***" && \
-uv pip install --system --upgrade --no-cache-dir --break-system-packages \
+apk del xq &>/dev/null || true
+echo "*** install freyr client ***"
+if apk add --no-cache -X http://dl-cdn.alpinelinux.org/alpine/edge/testing atomicparsley && npm install -g miraclx/freyr-js; then
+  echo "Done"
+else
+  # not fatal so that the remaining packages still install, only freyr downloads are affected
+  echo "WARNING :: freyr client installation failed, freyr downloads will be unavailable..."
+fi
+echo "*** install python packages ***"
+PipInstall -U \
   jellyfish \
   beautifulsoup4 \
   yt-dlp \
@@ -60,18 +84,18 @@ uv pip install --system --upgrade --no-cache-dir --break-system-packages \
   tidal-dl \
   deemix \
   langdetect \
-  apprise
+  apprise || installFailed="true"
 
 # ensure the xq entry point from the python yq package is available (issue #413)
 if ! command -v xq &>/dev/null; then
   echo "*** reinstall yq to restore the xq entry point ***"
-  uv pip install --system --no-cache-dir --break-system-packages --reinstall yq
+  PipReinstall yq || installFailed="true"
 fi
 
 # ensure pyxDamerauLevenshtein is importable, it is required by the Audio service for title matching
 if ! python3 -c "import pyxdameraulevenshtein" &>/dev/null; then
   echo "*** pyxDamerauLevenshtein missing, retrying individual install ***"
-  uv pip install --system --no-cache-dir --break-system-packages pyxDamerauLevenshtein
+  PipInstall pyxDamerauLevenshtein || installFailed="true"
 fi
 
 echo "************ setup SMA ************"
@@ -85,7 +109,9 @@ touch ${SMA_PATH}/config/sma.log && \
 chgrp users ${SMA_PATH}/config/sma.log && \
 chmod g+w ${SMA_PATH}/config/sma.log && \
 echo "************ install pip dependencies ************" && \
-uv pip install --system --break-system-packages -r ${SMA_PATH}/setup/requirements.txt
+PipInstall -r ${SMA_PATH}/setup/requirements.txt || installFailed="true"
+
+[ "$installFailed" == "false" ]
 }
 
 if [ "$installPackages" == "true" ]; then
@@ -99,21 +125,33 @@ fi
 
 mkdir -p /custom-services.d/python /config/extended
 
-parallel ::: \
-  'echo "Download QueueCleaner service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/services/QueueCleaner -o /custom-services.d/QueueCleaner && echo "Done"' \
-  'echo "Download AutoConfig service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/AutoConfig.service.bash -o /custom-services.d/AutoConfig && echo "Done"' \
-  'echo "Download Video service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/Video.service.bash -o /custom-services.d/Video && echo "Done"' \
-  'echo "Download Tidal Video Downloader service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/TidalVideoDownloader.bash -o /custom-services.d/TidalVideoDownloader && echo "Done"' \
-  'echo "Download Audio service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/Audio.service.bash -o /custom-services.d/Audio && echo "Done"' \
-  'echo "Download AutoArtistAdder service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/AutoArtistAdder.bash -o /custom-services.d/AutoArtistAdder && echo "Done"' \
-  'echo "Download UnmappedFilesCleaner service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/UnmappedFilesCleaner.bash -o /custom-services.d/UnmappedFilesCleaner && echo "Done"' \
-  'echo "Download ARLChecker service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/python/ARLChecker.py -o /custom-services.d/python/ARLChecker.py && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/ARLChecker -o /custom-services.d/ARLChecker && echo "Done"' \
-  'echo "Download Script Functions..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/functions.bash -o /config/extended/functions && echo "Done"' \
-  'echo "Download PlexNotify script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/PlexNotify.bash -o /config/extended/PlexNotify.bash  && echo "Done"' \
-  'echo "Download SMA config..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/sma.ini -o /config/extended/sma.ini  && echo "Done"' \
-  'echo "Download LyricExtractor script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/LyricExtractor.bash -o /config/extended/LyricExtractor.bash && echo "Done"' \
-  'echo "Download ArtworkExtractor script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/ArtworkExtractor.bash -o /config/extended/ArtworkExtractor.bash && echo "Done"' \
+downloadList=(
+  'echo "Download QueueCleaner service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/services/QueueCleaner -o /custom-services.d/QueueCleaner && echo "Done"'
+  'echo "Download AutoConfig service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/AutoConfig.service.bash -o /custom-services.d/AutoConfig && echo "Done"'
+  'echo "Download Video service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/Video.service.bash -o /custom-services.d/Video && echo "Done"'
+  'echo "Download Tidal Video Downloader service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/TidalVideoDownloader.bash -o /custom-services.d/TidalVideoDownloader && echo "Done"'
+  'echo "Download Audio service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/Audio.service.bash -o /custom-services.d/Audio && echo "Done"'
+  'echo "Download AutoArtistAdder service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/AutoArtistAdder.bash -o /custom-services.d/AutoArtistAdder && echo "Done"'
+  'echo "Download UnmappedFilesCleaner service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/UnmappedFilesCleaner.bash -o /custom-services.d/UnmappedFilesCleaner && echo "Done"'
+  'echo "Download ARLChecker service..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/python/ARLChecker.py -o /custom-services.d/python/ARLChecker.py && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/ARLChecker -o /custom-services.d/ARLChecker && echo "Done"'
+  'echo "Download Script Functions..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/functions.bash -o /config/extended/functions && echo "Done"'
+  'echo "Download PlexNotify script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/PlexNotify.bash -o /config/extended/PlexNotify.bash  && echo "Done"'
+  'echo "Download SMA config..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/sma.ini -o /config/extended/sma.ini  && echo "Done"'
+  'echo "Download LyricExtractor script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/LyricExtractor.bash -o /config/extended/LyricExtractor.bash && echo "Done"'
+  'echo "Download ArtworkExtractor script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/ArtworkExtractor.bash -o /config/extended/ArtworkExtractor.bash && echo "Done"'
   'echo "Download Beets Tagger script..." && curl -sfL https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/lidarr/BeetsTagger.bash -o /config/extended/BeetsTagger.bash && echo "Done"'
+)
+
+# parallel may be unavailable or broken when the package installation failed, fall back to sequential downloads
+mkdir -p "${TMPDIR:-/tmp}"
+if command -v parallel &>/dev/null && parallel ::: "${downloadList[@]}"; then
+  :
+else
+  echo "parallel downloads unavailable, downloading sequentially..."
+  for downloadCommand in "${downloadList[@]}"; do
+    bash -c "$downloadCommand"
+  done
+fi
 
 
 if [ ! -f /config/extended/beets-config.yaml ]; then
