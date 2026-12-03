@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="1.4.7"
+scriptVersion="1.4.8"
 SMA_PATH="/usr/local/sma"
 
 # Packages are only installed when the setup version changes, but scripts and
@@ -66,6 +66,12 @@ uv pip install --system --upgrade --no-cache-dir --break-system-packages \
 if ! command -v xq &>/dev/null; then
   echo "*** reinstall yq to restore the xq entry point ***"
   uv pip install --system --no-cache-dir --break-system-packages --reinstall yq
+fi
+
+# ensure pyxDamerauLevenshtein is importable, it is required by the Audio service for title matching
+if ! python3 -c "import pyxdameraulevenshtein" &>/dev/null; then
+  echo "*** pyxDamerauLevenshtein missing, retrying individual install ***"
+  uv pip install --system --no-cache-dir --break-system-packages pyxDamerauLevenshtein
 fi
 
 echo "************ setup SMA ************"

@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="2.49"
+scriptVersion="2.50"
 scriptName="Audio"
 
 ### Import Settings
@@ -10,7 +10,30 @@ source /config/extended/functions
 CalculateDLDistance () {
   # Calculates the Damerau-Levenshtein distance between 2 titles (case insensitive)
   # Titles are passed as arguments, interpolating them into the python code breaks on quotes/special characters
-  python3 -c "import sys; from pyxdameraulevenshtein import damerau_levenshtein_distance; print(damerau_levenshtein_distance(sys.argv[1].lower(), sys.argv[2].lower()))" "$1" "$2" 2>/dev/null
+  # Falls back to a pure python implementation when pyxDamerauLevenshtein is not installed
+  python3 - "$1" "$2" 2>/dev/null <<'PythonScript'
+import sys
+a = sys.argv[1].lower()
+b = sys.argv[2].lower()
+try:
+    from pyxdameraulevenshtein import damerau_levenshtein_distance
+    print(damerau_levenshtein_distance(a, b))
+except Exception:
+    rows = len(a) + 1
+    cols = len(b) + 1
+    d = [[0] * cols for _ in range(rows)]
+    for i in range(rows):
+        d[i][0] = i
+    for j in range(cols):
+        d[0][j] = j
+    for i in range(1, rows):
+        for j in range(1, cols):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    print(d[rows - 1][cols - 1])
+PythonScript
 }
 
 AddTag () {
@@ -1499,7 +1522,7 @@ ArtistDeezerSearch () {
 		log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Deezer :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $deezerAlbumTitleClean :: Calculating Damerau-Levenshtein distance..."
 		diff=$(CalculateDLDistance "$lidarrAlbumReleaseTitleClean" "$deezerAlbumTitleClean")
 		if [[ ! "$diff" =~ ^[0-9]+$ ]]; then
-			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Deezer :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 and pyxDamerauLevenshtein are installed), skipping..."
+			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Deezer :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 is installed), skipping..."
 		elif [ "$diff" -le "$matchDistance" ]; then
 			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Deezer :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $deezerAlbumTitleClean :: Deezer MATCH Found :: Calculated Difference = $diff"
 
@@ -1578,7 +1601,7 @@ FuzzyDeezerSearch () {
 			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Deezer :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $deezerAlbumTitleClean :: Calculating Damerau-Levenshtein distance..."
 			diff=$(CalculateDLDistance "$lidarrAlbumReleaseTitleClean" "$deezerAlbumTitleClean")
 			if [[ ! "$diff" =~ ^[0-9]+$ ]]; then
-				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Deezer :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 and pyxDamerauLevenshtein are installed), skipping..."
+				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Deezer :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 is installed), skipping..."
 			elif [ "$diff" -le "$matchDistance" ]; then
 				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Deezer :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $deezerAlbumTitleClean :: Deezer MATCH Found :: Calculated Difference = $diff"
 				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Deezer :: $type :: $lidarrReleaseTitle :: Downloading $deezerAlbumTrackCount Tracks :: $deezerAlbumTitle ($downloadedReleaseYear)"
@@ -1652,7 +1675,7 @@ ArtistTidalSearch () {
 		log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Tidal :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $tidalAlbumTitleClean :: Calculating Damerau-Levenshtein distance..."
 		diff=$(CalculateDLDistance "$lidarrAlbumReleaseTitleClean" "$tidalAlbumTitleClean")
 		if [[ ! "$diff" =~ ^[0-9]+$ ]]; then
-			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Tidal :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 and pyxDamerauLevenshtein are installed), skipping..."
+			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Tidal :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 is installed), skipping..."
 		elif [ "$diff" -le "$matchDistance" ]; then
 			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Artist Search :: Tidal :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $tidalAlbumTitleClean :: Tidal MATCH Found :: Calculated Difference = $diff"
 
@@ -1712,7 +1735,7 @@ FuzzyTidalSearch () {
 			log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Tidal :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $tidalAlbumTitleClean :: Calculating Damerau-Levenshtein distance..."
 			diff=$(CalculateDLDistance "$lidarrAlbumReleaseTitleClean" "$tidalAlbumTitleClean")
 			if [[ ! "$diff" =~ ^[0-9]+$ ]]; then
-				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Tidal :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 and pyxDamerauLevenshtein are installed), skipping..."
+				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Tidal :: $type :: $lidarrReleaseTitle :: ERROR :: Damerau-Levenshtein distance calculation failed (verify python3 is installed), skipping..."
 			elif [ "$diff" -le "$matchDistance" ]; then
 				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Tidal :: $type :: $lidarrReleaseTitle :: $lidarrAlbumReleaseTitleClean vs $tidalAlbumTitleClean :: Tidal MATCH Found :: Calculated Difference = $diff"
 				log "$1 :: $lidarrArtistName :: $lidarrAlbumTitle :: $lidarrAlbumType :: Fuzzy Search :: Tidal :: $type :: $lidarrReleaseTitle :: Downloading $downloadedTrackCount Tracks :: $tidalAlbumTitle ($downloadedReleaseYear)"
