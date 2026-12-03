@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="1.3.2"
+scriptVersion="1.3.3"
 SMA_PATH="/usr/local/sma"
 
 if [ -f /config/setup_version.txt ]; then
@@ -18,7 +18,6 @@ apk add -U --update --no-cache \
   flac \
   opus-tools \
   jq \
-  xq \
   git \
   wget \
   mkvtoolnix \
@@ -27,11 +26,15 @@ apk add -U --update --no-cache \
   py3-pip \
   gcc \
   ffmpeg && \
+# remove apk xq (XML pretty-printer), it conflicts with the xq entry point provided by the python yq package (issue #413)
+( apk del xq &>/dev/null || true ) && \
 echo "************ install python packages ************" && \
 pip install --upgrade --no-cache-dir -U  --break-system-packages \
   excludarr \
   yt-dlp \
   yq && \
+# ensure the xq entry point from the python yq package is available (issue #413)
+( command -v xq &>/dev/null || pip install --no-cache-dir --break-system-packages --force-reinstall --no-deps yq ) && \
 echo "************ setup SMA ************"
 if [ -d "${SMA_PATH}"  ]; then
   rm -rf "${SMA_PATH}"
@@ -67,69 +70,69 @@ apk add --no-cache -X http://dl-cdn.alpinelinux.org/alpine/edge/community dotnet
 
 mkdir -p /custom-services.d
 echo "Download QueueCleaner service..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/universal/services/QueueCleaner -o /custom-services.d/QueueCleaner
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/services/QueueCleaner -o /custom-services.d/QueueCleaner
 echo "Done"
 
 echo "Download AutoConfig service..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/AutoConfig.service -o /custom-services.d/AutoConfig
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/AutoConfig.service -o /custom-services.d/AutoConfig
 echo "Done"
 
 echo "Download AutoExtras service..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/AutoExtras.service -o /custom-services.d/AutoExtras
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/AutoExtras.service -o /custom-services.d/AutoExtras
 echo "Done"
 
 echo "Download InvalidMoviesAutoCleaner service..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/InvalidMoviesAutoCleaner.bash -o /custom-services.d/InvalidMoviesAutoCleaner
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/InvalidMoviesAutoCleaner.bash -o /custom-services.d/InvalidMoviesAutoCleaner
 echo "Done"
 
 echo "Download UnmappedFolderCleaner service..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/UnmappedFolderCleaner.bash -o /custom-services.d/UnmappedFolderCleaner
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/UnmappedFolderCleaner.bash -o /custom-services.d/UnmappedFolderCleaner
 echo "Done"
 
 mkdir -p /config/extended
 echo "Download Script Functions..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/universal/functions.bash -o /config/extended/functions
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/functions.bash -o /config/extended/functions
 echo "Done"
 
 
 if [ ! -f /config/extended/naming.json ]; then
 	echo "Download Naming script..."
-	curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/naming.json -o /config/extended/naming.json 
+	curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/naming.json -o /config/extended/naming.json 
 	echo "Done"
 fi
 
 mkdir -p /config/extended
 echo "Download PlexNotify script..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/PlexNotify.bash -o /config/extended/PlexNotify.bash 
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/PlexNotify.bash -o /config/extended/PlexNotify.bash 
 echo "Done"
 
 echo "Download Extras script..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/Extras.bash -o /config/extended/Extras.bash 
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/Extras.bash -o /config/extended/Extras.bash 
 echo "Done"
 
 echo "Download TdarrScan script..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/TdarrScan.bash -o /config/extended/TdarrScan.bash 
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/TdarrScan.bash -o /config/extended/TdarrScan.bash 
 echo "Done"
 
 if [ ! -f /config/extended/sma.ini ]; then
 	echo "Download SMA config..."
-	curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/sma.ini -o /config/extended/sma.ini 
+	curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/sma.ini -o /config/extended/sma.ini 
 	echo "Done"
 fi
 
 echo "Download Recyclarr service..."
-curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/universal/services/Recyclarr -o /custom-services.d/Recyclarr
+curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/universal/services/Recyclarr -o /custom-services.d/Recyclarr
 echo "Done"
 
 if [ ! -f /config/extended/recyclarr.yaml ]; then
 	echo "Download Recyclarr config..."
-	curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/recyclarr.yaml -o /config/extended/recyclarr.yaml
+	curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/recyclarr.yaml -o /config/extended/recyclarr.yaml
 	echo "Done"
 fi
 
 if [ ! -f /config/extended.conf ]; then
 	echo "Download Extended config..."
-	curl https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/radarr/extended.conf -o /config/extended.conf
+	curl https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/radarr/extended.conf -o /config/extended.conf
 	chmod 777 /config/extended.conf
 	echo "Done"
 fi

@@ -1,5 +1,5 @@
 #!/bin/bash
-scriptVersion="6.6"
+scriptVersion="6.7"
 scriptName="Video-Processor"
 dockerPath="/config/logs"
 
@@ -26,7 +26,6 @@ installDependencies () {
     log "Installing script dependencies...."
     apk add  -U --update --no-cache \
       jq \
-      xq \
       git \
       opus-tools \
       mkvtoolnix \
