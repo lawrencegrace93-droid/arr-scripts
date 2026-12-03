@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="1.4.9"
+scriptVersion="1.5.0"
 SMA_PATH="/usr/local/sma"
 
 # Packages are only installed when the setup version changes, but scripts and
@@ -60,11 +60,25 @@ apk add -U --no-cache uv || echo "*** uv is not available on this image, python 
 # remove apk xq (XML pretty-printer), it conflicts with the xq entry point provided by the python yq package (issue #413)
 apk del xq &>/dev/null || true
 echo "*** install freyr client ***"
-if apk add --no-cache -X http://dl-cdn.alpinelinux.org/alpine/edge/testing atomicparsley && npm install -g miraclx/freyr-js; then
+# not fatal so that the remaining packages still install, freyr is only used for
+# deezer downloads when no ARL token is configured (deemix is used otherwise)
+if ! apk add --no-cache -X http://dl-cdn.alpinelinux.org/alpine/edge/testing atomicparsley; then
+  echo "WARNING :: atomicparsley installation from alpine edge/testing failed..."
+fi
+freyrInstalled="false"
+for freyrAttempt in 1 2; do
+  # the python check is skipped because the youtube-dl-exec preinstall gate requires python3 >= 3.11, yt-dlp is installed via pip instead
+  if YOUTUBE_DL_SKIP_PYTHON_CHECK=1 npm install -g miraclx/freyr-js; then
+    freyrInstalled="true"
+    break
+  fi
+  echo "WARNING :: freyr client install attempt $freyrAttempt failed..."
+done
+if [ "$freyrInstalled" == "true" ]; then
   echo "Done"
 else
-  # not fatal so that the remaining packages still install, only freyr downloads are affected
-  echo "WARNING :: freyr client installation failed, freyr downloads will be unavailable..."
+  echo "WARNING :: freyr client installation failed, freyr (ARL token-less) deezer downloads will be unavailable..."
+  echo "WARNING :: node $(node --version 2>/dev/null || echo 'missing') / npm $(npm --version 2>/dev/null || echo 'missing')"
 fi
 echo "*** install python packages ***"
 PipInstall -U \

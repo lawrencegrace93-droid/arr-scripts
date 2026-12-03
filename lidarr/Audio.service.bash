@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bash
-scriptVersion="2.50"
+scriptVersion="2.51"
 scriptName="Audio"
 
 ### Import Settings
@@ -1829,6 +1829,10 @@ AudioProcess () {
   
   if [ "$dlClientSource" == "deezer" ] || [ "$dlClientSource" == "both" ]; then
   	DeemixClientSetup
+  	# verify the deezer client works before processing, surfaces an expired/invalid ARL token immediately
+  	if [ ! -z "$arlToken" ]; then
+  		DeezerClientTest
+  	fi
   fi
   
   if [ "$dlClientSource" == "tidal" ] || [ "$dlClientSource" == "both" ]; then
