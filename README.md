@@ -4,11 +4,11 @@ Official Home of the scripts that were previously packaged with the "Extended" c
 
 ## Usage
 
- [Radarr Instructions](https://github.com/RandomNinjaAtk/arr-scripts/tree/main/radarr/readme.md)  
- [Sonarr Instructions](https://github.com/RandomNinjaAtk/arr-scripts/tree/main/sonarr/readme.md)  
- [Lidarr Instructions](https://github.com/RandomNinjaAtk/arr-scripts/tree/main/lidarr/readme.md)  
- [Readarr Instructions](https://github.com/RandomNinjaAtk/arr-scripts/tree/main/readarr/readme.md)  
- [SABnzbd Instructions](https://github.com/RandomNinjaAtk/arr-scripts/tree/main/sabnzbd#/readme.md)
+ [Radarr Instructions](https://github.com/lawrencegrace93-droid/arr-scripts/tree/main/radarr/readme.md)  
+ [Sonarr Instructions](https://github.com/lawrencegrace93-droid/arr-scripts/tree/main/sonarr/readme.md)  
+ [Lidarr Instructions](https://github.com/lawrencegrace93-droid/arr-scripts/tree/main/lidarr/readme.md)  
+ [Readarr Instructions](https://github.com/lawrencegrace93-droid/arr-scripts/tree/main/readarr/readme.md)  
+ [SABnzbd Instructions](https://github.com/lawrencegrace93-droid/arr-scripts/tree/main/sabnzbd#/readme.md)
 
 ## WARNING
 

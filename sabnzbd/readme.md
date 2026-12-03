@@ -10,7 +10,7 @@ Container: [https://docs.linuxserver.io/images/docker-sabnzbd](https://docs.linu
   `/custom-cont-init.d`
   Docker Run Example:
   `-v /path/to/preferred/local/directory:/custom-cont-init.d`
-1. Download the [script_init.bash](https://github.com/RandomNinjaAtk/arr-scripts/blob/main/sabnzbd/scripts_init.bash) ([Download Link](https://raw.githubusercontent.com/RandomNinjaAtk/arr-scripts/main/sabnzbd/scripts_init.bash)) and place it into the following folder: `/custom-cont-init.d`
+1. Download the [script_init.bash](https://github.com/lawrencegrace93-droid/arr-scripts/blob/main/sabnzbd/scripts_init.bash) ([Download Link](https://raw.githubusercontent.com/lawrencegrace93-droid/arr-scripts/main/sabnzbd/scripts_init.bash)) and place it into the following folder: `/custom-cont-init.d`
 1. Start your container and wait for the application to load
 1. Optional: Customize the configuration by modifying the following file `/config/extended.conf`
 1. Add the `/config/scripts` folder to the "Scripts Folder" folder setting in SABnzbd
@@ -20,7 +20,7 @@ Container: [https://docs.linuxserver.io/images/docker-sabnzbd](https://docs.linu
 
 Updating is a bit more cumbersome. To update, do the following:
 
-1. Download/update your local `/config/extended.conf` file with the latest options from: [extended.conf](https://github.com/RandomNinjaAtk/arr-scripts/blob/main/sabnzbd/extended.conf)
+1. Download/update your local `/config/extended.conf` file with the latest options from: [extended.conf](https://github.com/lawrencegrace93-droid/arr-scripts/blob/main/sabnzbd/extended.conf)
 1. Restart the container, wait for it to fully load the application.
 1. Restart the container again, for the new scripts to activate.
 
