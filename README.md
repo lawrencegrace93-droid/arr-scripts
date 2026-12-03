@@ -1,6 +1,8 @@
 # arr-scripts
 
-Official Home of the scripts that were previously packaged with the "Extended" containers. Designed to be easily implemented/added to [Linuxserver.io](https://www.linuxserver.io/) containers.
+Fork of ArrScripts produced by <https://github.com/RandomNinjaAtk>.
+
+As the scripts are no longer actively maintained, the aim of this fork is to ensure on-going compatibility with Arr platforms, add new features, and resolve existing bugs. 
 
 ## Usage
 
